@@ -20,7 +20,10 @@ func ColorDataKey(indent, basicIndentWidth int, colors color.Slice) color.Color 
 	return colors[indent/basicIndentWidth%len(colors)]
 }
 
-var isQuantityRegex = regexp.MustCompile(`^[\+\-]?(?:\d+|\.\d+|\d+\.|\d+\.\d+)?(?:m|[kMGTPE]i?)$`)
+// isQuantityRegex matches a Kubernetes resource quantity: a number followed by
+// a binary suffix (Ki, Mi, Gi, Ti, Pi, Ei) or a decimal one (n, u, m, k, M, G,
+// T, P, E), as in "2036900Ki" or "125346n".
+var isQuantityRegex = regexp.MustCompile(`^[\+\-]?(?:\d+|\.\d+|\d+\.|\d+\.\d+)(?:[KMGTPE]i|[numkMGTPE])$`)
 
 // ColorDataValue returns a color by value.
 // This is intended to be used to colorize any structured data e.g. JSON, YAML.
