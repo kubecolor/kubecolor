@@ -126,11 +126,11 @@ Events:              <none>
   [36mHostname[0m:    [93mminikube[0m
 [96mCapacity[0m:
   [36mcpu[0m:                [35m6[0m
-  [36mmemory[0m:             [93m2036900Ki[0m
+  [36mmemory[0m:             [35m2036900Ki[0m
   [36mpods[0m:               [35m110[0m
 [96mAllocatable[0m:
   [36mcpu[0m:                [35m6[0m
-  [36mmemory[0m:             [93m2036900Ki[0m
+  [36mmemory[0m:             [35m2036900Ki[0m
   [36mpods[0m:               [35m110[0m
 [96mSystem Info[0m:
   [36mMachine ID[0m:                 [93m55d2ccaefc9847c9a69356e7f3bd23f4[0m

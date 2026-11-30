@@ -124,6 +124,18 @@ func Test_getColorByValueType(t *testing.T) {
 
 		{"dark string", testconfig.DarkTheme, "aaa", "hiyellow"},
 		{"light string", testconfig.LightTheme, "12345a", "yellow"},
+
+		// Kubernetes quantities: a number, then a binary (Ki, Mi, ...) or
+		// decimal (n, u, m, k, M, ...) suffix
+		{"quantity milli", testconfig.DarkTheme, "250m", "magenta"},
+		{"quantity mebi", testconfig.DarkTheme, "64Mi", "magenta"},
+		{"quantity kibi", testconfig.DarkTheme, "2036900Ki", "magenta"},
+		{"quantity signed kibi", testconfig.DarkTheme, "+1Ki", "magenta"},
+		{"quantity nano", testconfig.DarkTheme, "125346n", "magenta"},
+		{"quantity micro", testconfig.DarkTheme, "500u", "magenta"},
+		{"suffix without a number", testconfig.DarkTheme, "Gi", "hiyellow"},
+		{"milli without a number", testconfig.DarkTheme, "m", "hiyellow"},
+		{"lowercase kibi is no suffix", testconfig.DarkTheme, "1ki", "hiyellow"},
 	}
 	for _, tt := range tests {
 		tt := tt
