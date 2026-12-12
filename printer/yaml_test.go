@@ -3,6 +3,7 @@ package printer
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/kubecolor/kubecolor/config/testconfig"
@@ -19,6 +20,18 @@ func TestYAMLPrinter_fail(t *testing.T) {
 
 	testutil.Equal(t, "", outBuf.String(), "output")
 	testutil.Equal(t, "level=ERROR msg=\"Failed to print YAML output.\" error=test\n", logBuf.String(), "logs")
+}
+
+func TestYAMLPrinter_decimalPointWithoutDigits(t *testing.T) {
+	theme := testconfig.DarkTheme
+	printer := YAMLPrinter{Theme: theme}
+	var outBuf bytes.Buffer
+	printer.Print(strings.NewReader("- .\n- .5\n- 5.\n"), &outBuf)
+
+	want := "- " + theme.Data.String.Render(".") + "\n" +
+		"- " + theme.Data.Number.Render(".5") + "\n" +
+		"- " + theme.Data.Number.Render("5.") + "\n"
+	testutil.Equal(t, want, outBuf.String(), "YAML decimal colors")
 }
 
 func TestYAMLPrinter_colorizeBlockScalarHeader(t *testing.T) {

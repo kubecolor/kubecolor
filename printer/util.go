@@ -60,7 +60,7 @@ func TryColorDataValue(val string, theme *config.Theme) (color.Color, bool) {
 
 	// Floats: 123.456, -123.456
 	if left, right, ok := strings.Cut(valWithoutSign, "."); ok {
-		if stringutil.IsOnlyDigits(left) && stringutil.IsOnlyDigits(right) {
+		if (left != "" || right != "") && stringutil.IsOnlyDigits(left) && stringutil.IsOnlyDigits(right) {
 			return theme.Data.Number, true
 		}
 	}

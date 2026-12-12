@@ -121,9 +121,13 @@ func Test_getColorByValueType(t *testing.T) {
 
 		{"dark number", testconfig.DarkTheme, "123", "magenta"},
 		{"light number", testconfig.LightTheme, "456", "magenta"},
+		{"decimal without leading digit", testconfig.DarkTheme, ".5", "magenta"},
+		{"decimal without trailing digit", testconfig.DarkTheme, "5.", "magenta"},
 
 		{"dark string", testconfig.DarkTheme, "aaa", "hiyellow"},
 		{"light string", testconfig.LightTheme, "12345a", "yellow"},
+		{"decimal point without digits", testconfig.DarkTheme, ".", "hiyellow"},
+		{"signed decimal point without digits", testconfig.DarkTheme, "-.", "hiyellow"},
 
 		// Kubernetes quantities: a number, then a binary (Ki, Mi, ...) or
 		// decimal (n, u, m, k, M, ...) suffix
