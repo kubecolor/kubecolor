@@ -422,3 +422,32 @@ kind: Pod
 
 [96mapiVersion[0m: [93mv1[0m
 [96mkind[0m: [93mPod[0m
+
+================================================================================
+# escaped quote at the end of a line of a quoted string
+$ kubectl get configmap test -oyaml
+================================================================================
+
+metadata:
+  annotations:
+    note: 'Owned by the platform team and on-call, this value is the operators''
+      choice; see the runbook: section 4 for details'
+    description: 'Managed by the platform team: the nightly job prints the word
+      "done" when finished, and the next run starts at midnight while it is "idle"
+      until then: see the runbook'
+    escaped: "a tab\tthen the word \"done\" and more words to fold the line \"here\"
+      and then: the end"
+    owner: ops
+
+--------------------------------------------------------------------------------
+
+[96mmetadata[0m:
+  [36mannotations[0m:
+    [96mnote[0m: '[93mOwned by the platform team and on-call, this value is the operators''[0m
+      [93mchoice; see the runbook: section 4 for details[0m'
+    [96mdescription[0m: '[93mManaged by the platform team: the nightly job prints the word[0m
+      [93m"done" when finished, and the next run starts at midnight while it is "idle"[0m
+      [93muntil then: see the runbook[0m'
+    [96mescaped[0m: "[93ma tab\tthen the word \"done\" and more words to fold the line \"here\"[0m
+      [93mand then: the end[0m"
+    [96mowner[0m: [93mops[0m

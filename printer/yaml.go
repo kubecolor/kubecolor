@@ -15,7 +15,7 @@ import (
 // YAMLPrinter is used on "kubectl get -o yaml" output
 type YAMLPrinter struct {
 	Theme                 *config.Theme
-	inString              bool
+	stringQuote           string // opening quote of a quoted string that continues on the next line
 	multilineStringIndent int
 	nextLineSetsIndent    bool
 }
@@ -64,10 +64,14 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		}
 	}
 
-	if p.inString {
-		// if inString is true, the line must be a part of a string which is broken into several lines
-		fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLStringValue(trimmedLine))
-		p.inString = !p.isStringClosed(trimmedLine)
+	if p.stringQuote != "" {
+		// the line is a part of a quoted string which is broken into several lines
+		if isQuoteClosed(trimmedLine, p.stringQuote) {
+			fmt.Fprintf(w, "%s%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine[:len(trimmedLine)-1]), p.stringQuote)
+			p.stringQuote = ""
+		} else {
+			fmt.Fprintf(w, "%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine))
+		}
 		return
 	}
 
@@ -92,11 +96,11 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 			return
 		}
 
-		if quote, afterQuote, ok := stringutil.CutPrefixAny(val, "\"", "'"); ok && !strings.HasSuffix(afterQuote, quote) {
+		if quote, afterQuote, ok := stringutil.CutPrefixAny(val, "\"", "'"); ok && !isQuoteClosed(afterQuote, quote) {
 			// key: "value
 			// (missing final quote)
 			fmt.Fprintf(w, "%s%s: %s%s\n", indent, p.colorizeYAMLKey(key, indentLen, 2), quote, p.Theme.Data.String.Render(afterQuote))
-			p.inString = true
+			p.stringQuote = quote
 			return
 		}
 
@@ -207,16 +211,17 @@ func (p *YAMLPrinter) colorizeYAMLValue(value string) string {
 	}
 }
 
-func (p *YAMLPrinter) colorizeYAMLStringValue(value string) string {
-	if before, ok := strings.CutSuffix(value, "\""); ok {
-		return fmt.Sprintf(`%s"`, p.Theme.Data.String.Render(before))
+// isQuoteClosed reports whether s ends with the closing quote. A single quote
+// escaped by doubling it, or a double quote escaped with a backslash, does not
+// close the string.
+func isQuoteClosed(s, quote string) bool {
+	rest, ok := strings.CutSuffix(s, quote)
+	if !ok {
+		return false
 	}
-	if before, ok := strings.CutSuffix(value, "'"); ok {
-		return fmt.Sprintf(`%s'`, p.Theme.Data.String.Render(before))
+	escape := `\`
+	if quote == "'" {
+		escape = "'"
 	}
-	return p.Theme.Data.String.Render(value)
-}
-
-func (p *YAMLPrinter) isStringClosed(line string) bool {
-	return strings.HasSuffix(line, "'") || strings.HasSuffix(line, `"`)
+	return (len(rest)-len(strings.TrimRight(rest, escape)))%2 == 0
 }
