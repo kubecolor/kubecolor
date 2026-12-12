@@ -98,6 +98,7 @@ const (
 	Expose         Subcommand = "expose"
 	Get            Subcommand = "get"
 	KubectlPlugin  Subcommand = "(plugin)"
+	KubercCommand  Subcommand = "kuberc"
 	Kustomize      Subcommand = "kustomize"
 	Label          Subcommand = "label"
 	Logs           Subcommand = "logs"
@@ -157,6 +158,7 @@ func InspectSubcommand(cmdArgs []string, pluginHandler PluginHandler) (Subcomman
 		Explain,
 		Expose,
 		Get,
+		KubercCommand,
 		Kustomize,
 		Label,
 		Logs,
