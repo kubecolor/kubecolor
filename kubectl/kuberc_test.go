@@ -35,6 +35,10 @@ aliases:
   - json
 - name: get
   command: describe
+- name: rsh
+  command: get
+- name: kuberc
+  command: get
 `
 
 func TestExpandKubercAlias(t *testing.T) {
@@ -49,13 +53,19 @@ func TestExpandKubercAlias(t *testing.T) {
 	}{
 		{"g pods", "get pods"},
 		{"d pod my-pod", "describe pod my-pod"},
-		{"gpa", "get pods --all-namespaces=true --output=wide"},
-		{"gpa -o yaml", "get pods --all-namespaces=true --output=wide -o yaml"},
+		{"gpa", "--all-namespaces=true --output=wide get pods"},
+		{"gpa -o yaml", "--all-namespaces=true --output=wide get pods -o yaml"},
+		{"--output=json gpa", "--all-namespaces=true --output=wide --output=json get pods"},
 		{"crns foo", "create namespace foo"},
 		{"gj pods", "get pods -o json"},
 		{"--context=dev g pods", "--context=dev get pods"},
 		// built-in commands are never aliased
 		{"get pods", "get pods"},
+		{"kuberc view", "kuberc view"},
+		{"rsh pod", "rsh pod"},
+		// flag values are not mistaken for the alias name
+		{"-n gj get pods", "-n gj get pods"},
+		{"-n foo g pods", "-n foo get pods"},
 		// unknown names are left as-is
 		{"foo bar", "foo bar"},
 		{"", ""},
@@ -84,6 +94,8 @@ func TestExpandKubercAlias_SubcommandInfo(t *testing.T) {
 		{"g pods", &SubcommandInfo{Subcommand: Get}},
 		{"gpa", &SubcommandInfo{Subcommand: Get, Output: OutputWide}},
 		{"gpa -o json", &SubcommandInfo{Subcommand: Get, Output: OutputJSON}},
+		{"--output=json gpa", &SubcommandInfo{Subcommand: Get, Output: OutputJSON}},
+		{"-n gj get pods", &SubcommandInfo{Subcommand: Get}},
 		{"gj pods", &SubcommandInfo{Subcommand: Get, Output: OutputJSON}},
 		{"d pod my-pod", &SubcommandInfo{Subcommand: Describe}},
 	}

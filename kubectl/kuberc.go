@@ -124,14 +124,14 @@ func (k Kuberc) ExpandAlias(args []string) []string {
 	}
 
 	expanded := make([]string, 0, len(args)+len(command)+len(alias.PrependArgs)+len(alias.Options)+len(alias.AppendArgs))
-	expanded = append(expanded, args[:index]...)
-	expanded = append(expanded, command...)
-	expanded = append(expanded, alias.PrependArgs...)
-	// alias options are defaults, so they go before the user's own
-	// args, which then take precedence when parsed
+	// alias options are defaults, so they go before all other args,
+	// which then take precedence when parsed
 	for _, opt := range alias.Options {
 		expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
 	}
+	expanded = append(expanded, args[:index]...)
+	expanded = append(expanded, command...)
+	expanded = append(expanded, alias.PrependArgs...)
 	expanded = append(expanded, args[index+1:]...)
 	expanded = append(expanded, alias.AppendArgs...)
 	return expanded
@@ -148,9 +148,18 @@ func (k Kuberc) FindAlias(name string) (KubercAlias, bool) {
 }
 
 // firstNonFlagArg returns the index of the first argument that is not a
-// flag, which is the one kubectl takes as the alias name.
+// flag or a flag's value, which is the one kubectl takes as the alias name.
 func firstNonFlagArg(args []string) (int, bool) {
+	skipNext := false
 	for i, arg := range args {
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		if isCommonFlagWithSeparateValue(arg) {
+			skipNext = true
+			continue
+		}
 		if !strings.HasPrefix(arg, "-") {
 			return i, true
 		}
