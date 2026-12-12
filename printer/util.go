@@ -133,119 +133,95 @@ func ColorStatus(status string, theme *config.Theme) (string, bool) {
 	return colorSingleStatus(status, theme)
 }
 
+// Keywords matched case-sensitively anywhere in a status.
+// Errors are checked first so that "NotReady" is an error instead of matching "Ready".
+//
+// E.g:
+//
+//	FailedMount         (Failed -> error)
+//	SchedulingDisabled  (Disabled -> warning)
+//	NodeReady           (Ready -> success)
+var (
+	statusErrorKeywords   = []string{"Fail", "Error", "Invalid", "NotReady", "error", "failed", "invalid"}
+	statusWarningKeywords = []string{"Warning", "Disabled", "Pressure", "Insufficient"}
+	statusSuccessKeywords = []string{"Ready"}
+)
+
 func colorSingleStatus(status string, theme *config.Theme) (string, bool) {
-	switch strings.TrimPrefix(status, "Init:") {
+	withoutInit := strings.TrimPrefix(status, "Init:")
+	switch withoutInit {
 	case
-		// from https://github.com/kubernetes/kubernetes/blob/master/pkg/kubelet/events/event.go
-		// Container event reason list
-		"Failed",
+		// Kubernetes statuses
 		"BackOff",
 		"ExceededGracePeriod",
-		// Pod event reason list
-		"FailedKillPod",
-		"FailedCreatePodContainer",
-		// "Failed",
-		"NetworkNotReady",
-		// Image event reason list
-		// "Failed",
-		"InspectFailed",
 		"ErrImageNeverPull",
-		// "BackOff",
-		// kubelet event reason list
+		"ErrImagePull",
 		"NodeNotSchedulable",
-		"KubeletSetupFailed",
-		"FailedAttachVolume",
-		"FailedMount",
-		"VolumeResizeFailed",
-		"FileSystemResizeFailed",
-		"FailedMapVolume",
-		"ContainerGCFailed",
-		"ImageGCFailed",
-		"FailedNodeAllocatableEnforcement",
-		"FailedCreate",
-		"FailedCreatePodSandBox",
-		"FailedPodSandBoxStatus",
-		"FailedMountOnFilesystemMismatch",
-		// Image manager event reason list
-		"InvalidDiskCapacity",
-		"FreeDiskSpaceFailed",
-		// Probe event reason list
 		"Unhealthy",
-		// Pod worker event reason list
-		"FailedSync",
-		// Config event reason list
-		"FailedValidation",
-		// Lifecycle hooks
-		"PreCreateHookError",
-		"PreStartHookError",
-		"PostStartHookError",
-		"FailedPostStartHook",
-		"FailedPreStopHook",
-		// Node status list
-		"NotReady",
 		"NetworkUnavailable",
-
-		// some other status
 		"ContainerStatusUnknown",
-		"CreateContainerConfigError",
-		"CreateContainerError",
 		"ContainerCannotRun",
 		"CrashLoopBackOff",
 		"DeadlineExceeded",
 		"ImagePullBackOff",
 		"Evicted",
-		"FailedScheduling",
-		"Error",
-		"ErrImagePull",
 		"OOMKilled",
-		"RunContainerError",
-		"StartError",
-		// PVC status
-		"Lost":
+		"Lost",
+		"Unschedulable",
+		"BackoffLimitExceeded",
+		"OutOfCpu", "OutOfcpu",
+		"OutOfmemory",
+		"OutOfpods",
+		"Rejected",
+		"Denied",
+
+		// Operators (Argo CD, Flux, Crossplane, ECK, ...)
+		"Degraded",
+		"Stalled", "STALLED", "stalled",
+		"Unavailable",
+		"OutOfSync",
+		"Missing",
+		"Red", "red":
 		return theme.Status.Error.Render(status), true
 	case
-		// from https://github.com/kubernetes/kubernetes/blob/master/pkg/kubelet/events/event.go
-		// Container event reason list
+		// Kubernetes statuses
 		"Killing",
 		"Preempting",
-		// Pod event reason list
-		// Image event reason list
 		"Pulling",
-		// kubelet event reason list
 		"NodeNotReady",
 		"NodeSchedulable",
-		"Starting",
+		"Starting", "starting",
 		"AlreadyMountedVolume",
 		"SuccessfulAttachVolume",
 		"SuccessfulMountVolume",
 		"NodeAllocatableEnforced",
-		"SchedulingDisabled",
-		// Image manager event reason list
-		// Probe event reason list
-		"ProbeWarning",
-		// Pod worker event reason list
-		// Config event reason list
-		// Lifecycle hooks
-
-		// some other status
-		"Pending",
+		"Pending", "pending", "PENDING",
 		"ContainerCreating",
 		"PodInitializing",
 		"Terminating",
 		"Terminated",
-		"Warning",
-
-		// PV reclaim policy
 		"Delete",
-
-		// PVC status
 		"Available",
 		"Released",
+		"ScalingReplicaSet",
+		"SchedulingGated",
+		"Suspended",
+		"Paused", "paused",
+		"Progressing",
+		"ProgressingWithRetry",
+		"Reconciling",
+		"ErrImagePullBackOff",
 
-		"ScalingReplicaSet":
+		// Operators (PSMDB, ECK, ...)
+		"Initializing", "initializing", "INITIALIZING",
+		"Stopping", "stopping",
+		"ApplyingChanges",
+		"MigratingData",
+		"Yellow", "yellow":
 		return theme.Status.Warning.Render(status), true
 	case
-		"Running",
+		// Kubernetes statuses
+		"Running", "running",
 		"Completed",
 		"Pulled",
 		"Created",
@@ -255,26 +231,56 @@ func colorSingleStatus(status string, theme *config.Theme) (string, bool) {
 		"Normal",
 		"VolumeResizeSuccessful",
 		"FileSystemResizeSuccessful",
-		"Ready",
 		"Scheduled",
 		"SuccessfulCreate",
-
-		// PV reclaim policy
 		"Retain",
+		"Bound",
+		"Succeeded",
+		"Complete",
+		"Initialized",
+		"PodScheduled",
+		"KubeletHasSufficientMemory",
+		"KubeletHasSufficientPID",
+		"KubeletHasSufficientDisk",
+		"KubeletHasNoDiskPressure",
 
-		// PVC status
-		"Bound":
+		// Operators (Argo CD, Flux, Crossplane, ECK, ...)
+		"Healthy",
+		"Synced",
+		"Reconciled",
+		"Established",
+		"Online",
+		"ready",
+		"Green", "green":
 		return theme.Status.Success.Render(status), true
 
 	// Also allow some data-related values, common in CRD statuses (e.g. READY column with True/False)
-	case "null", "<none>", "<unknown>", "<unset>", "<nil>", "<invalid>":
+	case "null", "<none>", "Unknown", "unknown", "<unknown>", "<unset>", "<nil>", "<null>", "<invalid>":
 		return theme.Data.Null.Render(status), true
 	case "true", "True", "TRUE":
 		return theme.Data.True.Render(status), true
 	case "false", "False", "FALSE":
 		return theme.Data.False.Render(status), true
 	}
+
+	switch {
+	case containsAny(withoutInit, statusErrorKeywords):
+		return theme.Status.Error.Render(status), true
+	case containsAny(withoutInit, statusWarningKeywords):
+		return theme.Status.Warning.Render(status), true
+	case containsAny(withoutInit, statusSuccessKeywords):
+		return theme.Status.Success.Render(status), true
+	}
 	return status, false
+}
+
+func containsAny(s string, keywords []string) bool {
+	for _, k := range keywords {
+		if strings.Contains(s, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // findIndent returns a length of indent (spaces at left) in the given line
