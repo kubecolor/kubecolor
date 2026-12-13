@@ -64,6 +64,11 @@ func (p *LogsPrinter) Print(r io.Reader, w io.Writer) {
 		case logscan.KindSeverityPanic:
 			lineBuffer.WriteString(p.Theme.Logs.Severity.Panic.Render(token.Text))
 
+		case logscan.KindPartial:
+			lineBuffer.WriteString(token.Text)
+			_, _ = lineBuffer.WriteTo(w)
+			lineBuffer.Reset()
+
 		case logscan.KindNewline:
 			lineBuffer.WriteByte('\n')
 			lineBuffer.WriteTo(w)

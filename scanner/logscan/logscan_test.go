@@ -2,8 +2,10 @@ package logscan
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kubecolor/kubecolor/testutil"
 )
@@ -407,6 +409,50 @@ func TestScanner_tokens(t *testing.T) {
 			testutil.MustEqual(t, tc.want, tokens)
 		})
 	}
+}
+
+func TestScanner_partialLine(t *testing.T) {
+	r, w := io.Pipe()
+	defer testutil.Close(t, r)
+	scanner := NewScanner(r)
+	scanner.lineScanner.PartialTimeout = time.Millisecond
+
+	go testutil.Write(t, w, []byte("INFO hello\nUsername: "))
+	mustScanTokens(t, scanner,
+		Token{Kind: KindSeverityInfo, Text: "INFO"},
+		Token{Kind: KindUnknown, Text: " "},
+		Token{Kind: KindUnknown, Text: "hello"},
+		Token{Kind: KindNewline, Text: "\n"},
+		Token{Kind: KindPartial, Text: "Username: "},
+	)
+
+	go func() {
+		testutil.Write(t, w, []byte("bob\nWARN bye\n"))
+		testutil.Close(t, w)
+	}()
+	mustScanTokens(t, scanner,
+		Token{Kind: KindPartial, Text: "bob"},
+		Token{Kind: KindNewline, Text: "\n"},
+		Token{Kind: KindSeverityWarn, Text: "WARN"},
+		Token{Kind: KindUnknown, Text: " "},
+		Token{Kind: KindUnknown, Text: "bye"},
+		Token{Kind: KindNewline, Text: "\n"},
+	)
+	if scanner.Scan() {
+		t.Fatalf("expected no more tokens, but got: %+v", scanner.Token())
+	}
+}
+
+func mustScanTokens(t *testing.T, scanner *Scanner, want ...Token) {
+	t.Helper()
+	var tokens []Token
+	for range want {
+		if !scanner.Scan() {
+			break
+		}
+		tokens = append(tokens, scanner.Token())
+	}
+	testutil.MustEqual(t, want, tokens)
 }
 
 func TestReadWord(t *testing.T) {

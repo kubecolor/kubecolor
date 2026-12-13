@@ -5,8 +5,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/kubecolor/kubecolor/config/testconfig"
 	"github.com/kubecolor/kubecolor/testutil"
 )
+
+func TestLogsPrinter_partialLineIsPrintedRightAway(t *testing.T) {
+	testPartialLineIsPrintedRightAway(t, &LogsPrinter{Theme: testconfig.NullTheme})
+}
 
 func TestLogsPrinter_fail(t *testing.T) {
 	var logBuf bytes.Buffer

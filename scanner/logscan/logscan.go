@@ -1,7 +1,6 @@
 package logscan
 
 import (
-	"bufio"
 	"bytes"
 	"io"
 	"regexp"
@@ -9,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kubecolor/kubecolor/internal/bytesutil"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
 )
 
 // klogLevelAndDateRegex is for parsing Kubernetes klog line: https://github.com/kubernetes/klog/blob/75663bb798999a49e3e4c0f2375ed5cca8164194/klog.go#L637-L650
@@ -46,6 +46,7 @@ const (
 
 	KindNewline      // end of the line
 	KindPreformatted // e.g "\e[33mAlready with some colors\e[0m"
+	KindPartial      // e.g "Username: " prompt without trailing newline, printed as-is
 
 	KindDate        // e.g "2024-08-03T12:38:44.049832713Z"
 	KindGUID        // e.g "70d5707e-b07b-41c3-9411-cad84c6db764"
@@ -69,17 +70,15 @@ type Scanner struct {
 	tokenIndex  int
 	tokenBuffer []Token
 	lineBuffer  []byte
-	lineScanner *bufio.Scanner
+	lineScanner *linescanner.Scanner
 
 	newlineBeforeScan bool
 	hasFoundSeverity  bool
 }
 
 func NewScanner(reader io.Reader) *Scanner {
-	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(nil, bytesutil.MaxLineLength)
 	return &Scanner{
-		lineScanner: scanner,
+		lineScanner: linescanner.New(reader),
 		tokenBuffer: make([]Token, 0, 10),
 	}
 }
@@ -122,9 +121,17 @@ func (s *Scanner) tryScan() bool {
 		if !s.lineScanner.Scan() {
 			return false
 		}
-		s.newlineBeforeScan = true
+		s.newlineBeforeScan = !s.lineScanner.IsPartial()
 		s.hasFoundSeverity = false
 		s.lineBuffer = s.lineScanner.Bytes()
+
+		if s.lineScanner.IsPartial() || s.lineScanner.IsContinued() {
+			if len(s.lineBuffer) > 0 {
+				s.pushToken(KindPartial, string(s.lineBuffer))
+			}
+			s.lineBuffer = nil
+			return true
+		}
 
 		if bytes.Contains(s.lineBuffer, []byte("\033[")) {
 			s.pushToken(KindPreformatted, string(s.lineBuffer))
