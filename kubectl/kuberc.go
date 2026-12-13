@@ -31,9 +31,11 @@ import (
 )
 
 // Kuberc is the subset of kubectl's kuberc file (kubectl.config.k8s.io
-// Preference) that kubecolor needs to know which command an alias runs.
+// Preference) that kubecolor needs to know which command an alias runs and
+// which default options are applied.
 type Kuberc struct {
-	Aliases []KubercAlias `yaml:"aliases"`
+	Aliases  []KubercAlias           `yaml:"aliases"`
+	Defaults []KubercCommandDefaults `yaml:"defaults"`
 }
 
 type KubercAlias struct {
@@ -42,6 +44,11 @@ type KubercAlias struct {
 	PrependArgs []string       `yaml:"prependArgs"`
 	AppendArgs  []string       `yaml:"appendArgs"`
 	Options     []KubercOption `yaml:"options"`
+}
+
+type KubercCommandDefaults struct {
+	Command string         `yaml:"command"`
+	Options []KubercOption `yaml:"options"`
 }
 
 type KubercOption struct {
@@ -101,7 +108,7 @@ func kubercPath(args []string) string {
 
 // ExpandAlias replaces a kuberc alias in args with the command it stands
 // for, the same way kubectl does, so the real subcommand and flags can be
-// inspected. Args are returned unchanged when no alias applies.
+// inspected. Args are returned unchanged when no alias and no default options apply.
 func (k Kuberc) ExpandAlias(args []string) []string {
 	index, ok := firstNonFlagArg(args)
 	if !ok {
@@ -111,7 +118,21 @@ func (k Kuberc) ExpandAlias(args []string) []string {
 
 	// aliases can not shadow built-in commands
 	if _, ok := InspectSubcommand([]string{name}, NoopPluginHandler{}); ok {
-		return args
+		// for built-in commands kuberc may define default args
+		defaults, ok := k.FindCommandDefaults(name)
+		if !ok {
+			return args
+		}
+
+		expanded := make([]string, 0, len(args)+len(defaults.Options))
+		// defaults go before all other args,
+		// which then take precedence when parsed
+		for _, opt := range defaults.Options {
+			expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
+		}
+		expanded = append(expanded, args...)
+
+		return expanded
 	}
 
 	alias, ok := k.FindAlias(name)
@@ -145,6 +166,16 @@ func (k Kuberc) FindAlias(name string) (KubercAlias, bool) {
 		}
 	}
 	return KubercAlias{}, false
+}
+
+// FindCommandDefaults returns the command defaults for the given command.
+func (k Kuberc) FindCommandDefaults(command string) (KubercCommandDefaults, bool) {
+	for _, commandDefaults := range k.Defaults {
+		if commandDefaults.Command == command {
+			return commandDefaults, true
+		}
+	}
+	return KubercCommandDefaults{}, false
 }
 
 // firstNonFlagArg returns the index of the first argument that is not a
