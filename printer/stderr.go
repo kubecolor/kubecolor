@@ -7,6 +7,7 @@ import (
 
 	"github.com/kubecolor/kubecolor/config"
 	"github.com/kubecolor/kubecolor/internal/linescanner"
+	"github.com/kubecolor/kubecolor/scanner/logscan"
 )
 
 // StderrPrinter is a used on stderr input.
@@ -21,10 +22,8 @@ var _ Printer = &StderrPrinter{}
 func (p *StderrPrinter) Print(r io.Reader, w io.Writer) {
 	scanner := linescanner.New(r)
 
-	logsPrinter := LogsPrinter{
-		Theme: p.Theme,
-	}
-	logsPrinterReader := strings.NewReader("")
+	var tokenizer logscan.Tokenizer
+	lw := logsLineWriter{theme: p.Theme}
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -42,9 +41,7 @@ func (p *StderrPrinter) Print(r io.Reader, w io.Writer) {
 			continue
 		}
 
-		// Trailing newline so the logs printer doesn't wait for the rest of the line
-		logsPrinterReader.Reset(line + "\n")
-		logsPrinter.Print(logsPrinterReader, w)
+		lw.writeLine(w, &tokenizer, scanner.Bytes())
 	}
 	_ = scanner.Err() // special case: ignore any "pipe closed" and similar errors
 }
