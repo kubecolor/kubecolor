@@ -99,15 +99,15 @@ func (s *Scanner) Scan() bool {
 	for s.lineScanner.Scan() {
 		s.tokenIndex = 0
 		line := s.lineScanner.Bytes()
-		if s.lineScanner.IsPartial() || s.lineScanner.IsContinued() {
+		if s.lineScanner.IsPartial() {
 			s.tokens = s.tokens[:0]
 			if len(line) > 0 {
 				s.tokens = append(s.tokens, Token{Kind: KindPartial, Text: string(line)})
 			}
 		} else {
+			// Also tokenizes continued lines, as they're usually
+			// the output after the user has answered a prompt.
 			s.tokens = s.tokenizer.Tokenize(line)
-		}
-		if !s.lineScanner.IsPartial() {
 			s.tokens = append(s.tokens, Token{Kind: KindNewline, Text: "\n"})
 		}
 		if len(s.tokens) > 0 {

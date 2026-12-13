@@ -431,7 +431,7 @@ func TestScanner_partialLine(t *testing.T) {
 		testutil.Close(t, w)
 	}()
 	mustScanTokens(t, scanner,
-		Token{Kind: KindPartial, Text: "bob"},
+		Token{Kind: KindUnknown, Text: "bob"},
 		Token{Kind: KindNewline, Text: "\n"},
 		Token{Kind: KindSeverityWarn, Text: "WARN"},
 		Token{Kind: KindUnknown, Text: " "},

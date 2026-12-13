@@ -8,8 +8,10 @@ import (
 	"github.com/kubecolor/kubecolor/testutil"
 )
 
-// reusable test used for multiple printers
-func testPartialLineIsPrintedRightAway(t *testing.T, printer Printer) {
+// reusable test used for multiple printers.
+// The rest of the line (as if written after the user answered the prompt)
+// is expected to be colored as a line of its own.
+func testPartialLineIsPrintedRightAway(t *testing.T, printer Printer, rest, wantRest string) {
 	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
@@ -35,12 +37,12 @@ func testPartialLineIsPrintedRightAway(t *testing.T, printer Printer) {
 	}
 
 	go func() {
-		testutil.Write(t, inW, []byte("bob\n"))
+		testutil.Write(t, inW, []byte(rest))
 		testutil.Close(t, inW)
 	}()
-	rest, err := io.ReadAll(outR)
+	gotRest, err := io.ReadAll(outR)
 	if err != nil {
 		t.Fatalf("failed to read output: %s", err)
 	}
-	testutil.Equal(t, "bob\n", string(rest), "rest of output")
+	testutil.Equal(t, wantRest, string(gotRest), "rest of output")
 }

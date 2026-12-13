@@ -10,7 +10,10 @@ import (
 )
 
 func TestLogsPrinter_partialLineIsPrintedRightAway(t *testing.T) {
-	testPartialLineIsPrintedRightAway(t, &LogsPrinter{Theme: testconfig.NullTheme})
+	theme := testconfig.DarkTheme
+	testPartialLineIsPrintedRightAway(t, &LogsPrinter{Theme: theme},
+		"ERROR denied\n",
+		theme.Logs.Severity.Error.Render("ERROR")+" denied\n")
 }
 
 func TestLogsPrinter_fail(t *testing.T) {

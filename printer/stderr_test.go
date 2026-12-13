@@ -7,5 +7,8 @@ import (
 )
 
 func TestStderrPrinter_partialLineIsPrintedRightAway(t *testing.T) {
-	testPartialLineIsPrintedRightAway(t, &StderrPrinter{Theme: testconfig.NullTheme})
+	theme := testconfig.DarkTheme
+	testPartialLineIsPrintedRightAway(t, &StderrPrinter{Theme: theme},
+		"error: denied\n",
+		theme.Stderr.Error.Render("error: denied")+"\n")
 }

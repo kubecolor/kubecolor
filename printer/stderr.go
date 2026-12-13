@@ -32,10 +32,8 @@ func (p *StderrPrinter) Print(r io.Reader, w io.Writer) {
 			_, _ = fmt.Fprint(w, line)
 			continue
 		}
-		if scanner.IsContinued() {
-			_, _ = fmt.Fprintln(w, line)
-			continue
-		}
+		// Intentionally not checking scanner.IsContinued, as it's usually the
+		// output after the user has answered a prompt.
 		if s, ok := p.formatLine(line); ok {
 			fmt.Fprintln(w, s)
 			continue
