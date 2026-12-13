@@ -70,3 +70,56 @@ func TestYAMLPrinter_colorizeBlockScalarHeader(t *testing.T) {
 		})
 	}
 }
+
+func TestIsQuoteClosed(t *testing.T) {
+	tests := []struct {
+		s     string
+		quote string
+		want  bool
+	}{
+		{s: `foo'`, quote: `'`, want: true},
+		{s: `foo''`, quote: `'`, want: false},
+		{s: `foo'''`, quote: `'`, want: true},
+		{s: `foo"`, quote: `"`, want: true},
+		{s: `foo\"`, quote: `"`, want: false},
+		{s: `foo\\"`, quote: `"`, want: true},
+		{s: `foo"`, quote: `'`, want: false},
+	}
+
+	for _, tc := range tests {
+		testutil.Equal(t, tc.want, isQuoteClosed(tc.s, tc.quote), tc.s)
+	}
+}
+
+func TestCanStartPlainMultiline(t *testing.T) {
+	tests := []struct {
+		val  string
+		want bool
+	}{
+		{val: "hello", want: true},
+		{val: "-val", want: true},
+		{val: ":val", want: true},
+		{val: "foo#bar", want: true},
+		{val: "", want: false},
+		{val: "   ", want: false},
+		{val: "# comment", want: false},
+		{val: `"quoted"`, want: false},
+		{val: `'quoted'`, want: false},
+		{val: "{}", want: false},
+		{val: "[]", want: false},
+		{val: "|", want: false},
+		{val: "&anchor", want: false},
+		{val: "*alias", want: false},
+		{val: "!!map", want: false},
+		{val: "-", want: false},
+		{val: "- item", want: false},
+		{val: "?", want: false},
+		{val: ": ", want: false},
+		{val: "hello # comment", want: false},
+		{val: "hello\t# comment", want: false},
+	}
+
+	for _, tc := range tests {
+		testutil.Equal(t, tc.want, canStartPlainMultiline(tc.val), tc.val)
+	}
+}
