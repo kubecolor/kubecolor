@@ -11,7 +11,7 @@ import (
 
 	"github.com/kubecolor/kubecolor/config"
 	"github.com/kubecolor/kubecolor/internal/bytesutil"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 type VersionPrinter struct {
@@ -68,13 +68,13 @@ func (vp *VersionJSONInjectorPrinter) Print(r io.Reader, w io.Writer) {
 	}
 	var output map[string]any
 	if err := json.Unmarshal(b, &output); err != nil {
-		w.Write(b)
+		_, _ = w.Write(b)
 		return
 	}
 	output["kubecolorVersion"] = vp.KubecolorVersion
 	result, err := json.MarshalIndent(output, "", "  ")
 	if err != nil {
-		w.Write(b)
+		_, _ = w.Write(b)
 		return
 	}
 	vp.JsonPrinter.Print(bytes.NewReader(result), w)
@@ -91,8 +91,8 @@ func (vp *VersionYAMLInjectorPrinter) Print(r io.Reader, w io.Writer) {
 		return
 	}
 	var output map[string]any
-	if err := yaml.Unmarshal(b, &output); err != nil {
-		w.Write(b)
+	if err := yaml.Load(b, &output); err != nil {
+		_, _ = w.Write(b)
 		return
 	}
 	output["kubecolorVersion"] = vp.KubecolorVersion
@@ -100,7 +100,7 @@ func (vp *VersionYAMLInjectorPrinter) Print(r io.Reader, w io.Writer) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(output); err != nil {
-		w.Write(b)
+		_, _ = w.Write(b)
 		return
 	}
 	vp.YamlPrinter.Print(&buf, w)
