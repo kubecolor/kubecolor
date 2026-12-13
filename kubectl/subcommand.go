@@ -436,9 +436,6 @@ func (sci *SubcommandInfo) SupportsPager() bool {
 }
 
 func (sci *SubcommandInfo) SupportsColoring() bool {
-	if sci.Interactive {
-		return false
-	}
 	switch sci.Subcommand {
 	case Attach,
 		Completion,
