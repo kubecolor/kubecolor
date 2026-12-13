@@ -1,13 +1,13 @@
 package printer
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"strings"
 
 	"github.com/kubecolor/kubecolor/config"
-	"github.com/kubecolor/kubecolor/internal/bytesutil"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
+	"github.com/kubecolor/kubecolor/scanner/logscan"
 )
 
 // StderrPrinter is a used on stderr input.
@@ -20,23 +20,26 @@ var _ Printer = &StderrPrinter{}
 
 // Print implements [Printer.Print]
 func (p *StderrPrinter) Print(r io.Reader, w io.Writer) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(nil, bytesutil.MaxLineLength)
+	scanner := linescanner.New(r)
 
-	logsPrinter := LogsPrinter{
-		Theme: p.Theme,
-	}
-	logsPrinterReader := strings.NewReader("")
+	var tokenizer logscan.Tokenizer
+	lw := logsLineWriter{theme: p.Theme}
 
 	for scanner.Scan() {
 		line := scanner.Text()
+		if scanner.IsPartial() {
+			// e.g "Username: " prompt from a kubectl auth exec plugin
+			_, _ = fmt.Fprint(w, line)
+			continue
+		}
+		// Intentionally not checking scanner.IsContinued, as it's usually the
+		// output after the user has answered a prompt.
 		if s, ok := p.formatLine(line); ok {
 			fmt.Fprintln(w, s)
 			continue
 		}
 
-		logsPrinterReader.Reset(line)
-		logsPrinter.Print(logsPrinterReader, w)
+		lw.writeLine(w, &tokenizer, scanner.Bytes())
 	}
 	_ = scanner.Err() // special case: ignore any "pipe closed" and similar errors
 }

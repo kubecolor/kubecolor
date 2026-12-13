@@ -1,13 +1,12 @@
 package printer
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"log/slog"
 
 	"github.com/kubecolor/kubecolor/config/color"
-	"github.com/kubecolor/kubecolor/internal/bytesutil"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
 )
 
 // SingleColoredPrinter is a printer to print something
@@ -21,9 +20,13 @@ var _ Printer = &SingleColoredPrinter{}
 
 // Print implements [Printer.Print]
 func (p *SingleColoredPrinter) Print(r io.Reader, w io.Writer) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(nil, bytesutil.MaxLineLength)
+	scanner := linescanner.New(r)
 	for scanner.Scan() {
+		if scanner.IsPartial() {
+			// e.g "Username: " prompt from "oc login"
+			_, _ = fmt.Fprint(w, scanner.Text())
+			continue
+		}
 		fmt.Fprintf(w, "%s\n", p.Color.Render(scanner.Text()))
 	}
 	if err := scanner.Err(); err != nil {

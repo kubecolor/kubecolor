@@ -1,7 +1,6 @@
 package logscan
 
 import (
-	"bufio"
 	"bytes"
 	"io"
 	"regexp"
@@ -9,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kubecolor/kubecolor/internal/bytesutil"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
 )
 
 // klogLevelAndDateRegex is for parsing Kubernetes klog line: https://github.com/kubernetes/klog/blob/75663bb798999a49e3e4c0f2375ed5cca8164194/klog.go#L637-L650
@@ -46,6 +46,7 @@ const (
 
 	KindNewline      // end of the line
 	KindPreformatted // e.g "\e[33mAlready with some colors\e[0m"
+	KindPartial      // e.g "Username: " prompt without trailing newline, printed as-is
 
 	KindDate        // e.g "2024-08-03T12:38:44.049832713Z"
 	KindGUID        // e.g "70d5707e-b07b-41c3-9411-cad84c6db764"
@@ -65,30 +66,25 @@ const (
 	KindSeverityPanic
 )
 
+// Scanner tokenizes the lines read from an [io.Reader].
 type Scanner struct {
+	lineScanner *linescanner.Scanner
+	tokenizer   Tokenizer
+	tokens      []Token
 	tokenIndex  int
-	tokenBuffer []Token
-	lineBuffer  []byte
-	lineScanner *bufio.Scanner
-
-	newlineBeforeScan bool
-	hasFoundSeverity  bool
 }
 
 func NewScanner(reader io.Reader) *Scanner {
-	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(nil, bytesutil.MaxLineLength)
 	return &Scanner{
-		lineScanner: scanner,
-		tokenBuffer: make([]Token, 0, 10),
+		lineScanner: linescanner.New(reader),
 	}
 }
 
 func (s *Scanner) Token() Token {
-	if s.tokenIndex < 0 || s.tokenIndex >= len(s.tokenBuffer) {
+	if s.tokenIndex < 0 || s.tokenIndex >= len(s.tokens) {
 		return Token{}
 	}
-	return s.tokenBuffer[s.tokenIndex]
+	return s.tokens[s.tokenIndex]
 }
 
 func (s *Scanner) Err() error {
@@ -96,49 +92,55 @@ func (s *Scanner) Err() error {
 }
 
 func (s *Scanner) Scan() bool {
-	for {
-		if !s.tryScan() {
-			return false
-		}
-		if len(s.tokenBuffer) > 0 {
-			return true
-		}
-	}
-}
-
-func (s *Scanner) tryScan() bool {
-	if s.tokenIndex < len(s.tokenBuffer)-1 {
+	if s.tokenIndex+1 < len(s.tokens) {
 		s.tokenIndex++
 		return true
 	}
-	s.tokenIndex = 0
-	s.tokenBuffer = s.tokenBuffer[:0]
-	if len(s.lineBuffer) == 0 {
-		if s.newlineBeforeScan {
-			s.pushToken(KindNewline, "\n")
-			s.newlineBeforeScan = false
-			return true
+	for s.lineScanner.Scan() {
+		s.tokenIndex = 0
+		line := s.lineScanner.Bytes()
+		if s.lineScanner.IsPartial() {
+			s.tokens = s.tokens[:0]
+			if len(line) > 0 {
+				s.tokens = append(s.tokens, Token{Kind: KindPartial, Text: string(line)})
+			}
+		} else {
+			// Also tokenizes continued lines, as they're usually
+			// the output after the user has answered a prompt.
+			s.tokens = s.tokenizer.Tokenize(line)
+			s.tokens = append(s.tokens, Token{Kind: KindNewline, Text: "\n"})
 		}
-		if !s.lineScanner.Scan() {
-			return false
-		}
-		s.newlineBeforeScan = true
-		s.hasFoundSeverity = false
-		s.lineBuffer = s.lineScanner.Bytes()
-
-		if bytes.Contains(s.lineBuffer, []byte("\033[")) {
-			s.pushToken(KindPreformatted, string(s.lineBuffer))
-			s.lineBuffer = nil
+		if len(s.tokens) > 0 {
 			return true
 		}
 	}
-
-	length := s.scan(s.lineBuffer)
-	s.lineBuffer = s.lineBuffer[length:]
-	return true
+	return false
 }
 
-func (s *Scanner) scan(rest []byte) int {
+// Tokenizer splits a single line into tokens, without needing an [io.Reader].
+// The zero value is ready to use.
+type Tokenizer struct {
+	tokens           []Token
+	hasFoundSeverity bool
+}
+
+// Tokenize returns the tokens of a single line that has no trailing newline.
+// It does not add a [KindNewline] token.
+// The returned slice is only valid until the next call to Tokenize.
+func (s *Tokenizer) Tokenize(line []byte) []Token {
+	s.tokens = s.tokens[:0]
+	s.hasFoundSeverity = false
+	if bytes.Contains(line, []byte("\033[")) {
+		s.pushToken(KindPreformatted, string(line))
+		return s.tokens
+	}
+	for len(line) > 0 {
+		line = line[s.scan(line):]
+	}
+	return s.tokens
+}
+
+func (s *Tokenizer) scan(rest []byte) int {
 	word := readWord(rest)
 	if len(word) == 0 {
 		// just return the rest as-is
@@ -274,12 +276,12 @@ func severityKindFromName(severity string) Kind {
 	}
 }
 
-func (s *Scanner) pushToken(kind Kind, text string) int {
-	s.tokenBuffer = append(s.tokenBuffer, Token{Kind: kind, Text: text})
+func (s *Tokenizer) pushToken(kind Kind, text string) int {
+	s.tokens = append(s.tokens, Token{Kind: kind, Text: text})
 	return len(text)
 }
 
-func (s *Scanner) scanParenthases(group []byte) {
+func (s *Tokenizer) scanParenthases(group []byte) {
 	s.pushToken(KindParenthases, string(group[:1]))
 	inner := group[1 : len(group)-1]
 	for len(inner) > 0 {
@@ -289,7 +291,7 @@ func (s *Scanner) scanParenthases(group []byte) {
 	s.pushToken(KindParenthases, string(group[len(group)-1:]))
 }
 
-func (s *Scanner) scanKeyValue(word, wordAndRest []byte) int {
+func (s *Tokenizer) scanKeyValue(word, wordAndRest []byte) int {
 	key, _, ok := bytes.Cut(word, []byte("="))
 	if !ok {
 		return 0
@@ -354,7 +356,7 @@ func (s *Scanner) scanKeyValue(word, wordAndRest []byte) int {
 //	:key=>"value"
 //	:key=>#<foo bar>
 //	:key=>#<foo<nested> bar>
-func (s *Scanner) scanRubyKeyValue(word, wordAndRest []byte) int {
+func (s *Tokenizer) scanRubyKeyValue(word, wordAndRest []byte) int {
 	if len(word) == 0 || word[0] != ':' {
 		return 0
 	}
@@ -381,7 +383,7 @@ func (s *Scanner) scanRubyKeyValue(word, wordAndRest []byte) int {
 //	"foo bar"
 //	#<foo bar>
 //	#<foo <nested> bar>
-func (s *Scanner) scanRubyValue(rest []byte) int {
+func (s *Tokenizer) scanRubyValue(rest []byte) int {
 	if len(rest) == 0 {
 		return 0
 	}
@@ -410,7 +412,7 @@ func (s *Scanner) scanRubyValue(rest []byte) int {
 //
 //	#<foo bar>
 //	#<foo <nested> bar>
-func (s *Scanner) scanRubyObject(rest []byte) int {
+func (s *Tokenizer) scanRubyObject(rest []byte) int {
 	if !bytes.HasPrefix(rest, []byte("#<")) {
 		return 0
 	}
@@ -424,7 +426,7 @@ func (s *Scanner) scanRubyObject(rest []byte) int {
 	return s.pushToken(KindValue, string(object))
 }
 
-func (s *Scanner) scanJSON(rest []byte) int {
+func (s *Tokenizer) scanJSON(rest []byte) int {
 	firstRune, _ := utf8.DecodeRune(rest)
 	if firstRune == utf8.RuneError {
 		return 0
