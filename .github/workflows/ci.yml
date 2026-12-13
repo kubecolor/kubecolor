@@ -139,7 +139,7 @@ jobs:
 
       - name: Compare versions
         run: |
-          GO_MOD_MATCH="$(grep --max-count=1 --only-matching --perl-regexp --line-number '^go \K.*' go.mod)"
+          GO_MOD_MATCH="$(grep --max-count=1 --only-matching --perl-regexp --line-number '^toolchain go\K.*' go.mod)"
           GO_MOD_LINE="$(echo "$GO_MOD_MATCH" | cut -d: -f1)"
           GO_MOD_VERSION="$(echo "$GO_MOD_MATCH" | cut -d: -f2)"
 
