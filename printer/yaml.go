@@ -16,6 +16,7 @@ import (
 type YAMLPrinter struct {
 	Theme                 *config.Theme
 	stringQuote           string // opening quote of a quoted string that continues on the next line
+	plainStringMinIndent  int    // minimum indent for continuation lines of an unquoted folded scalar
 	multilineStringIndent int
 	nextLineSetsIndent    bool
 }
@@ -66,6 +67,10 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 
 	if p.stringQuote != "" {
 		// the line is a part of a quoted string which is broken into several lines
+		if trimmedLine == "" {
+			fmt.Fprintf(w, "%s\n", line)
+			return
+		}
 		if isQuoteClosed(trimmedLine, p.stringQuote) {
 			fmt.Fprintf(w, "%s%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine[:len(trimmedLine)-1]), p.stringQuote)
 			p.stringQuote = ""
@@ -73,6 +78,21 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 			fmt.Fprintf(w, "%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine))
 		}
 		return
+	}
+
+	if p.plainStringMinIndent > 0 {
+		if trimmedLine == "" {
+			fmt.Fprintf(w, "%s\n", line)
+			return
+		}
+		if indentLen >= p.plainStringMinIndent && !strings.HasPrefix(trimmedLine, "#") {
+			fmt.Fprintf(w, "%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine))
+			if hasInlineYAMLComment(trimmedLine) {
+				p.plainStringMinIndent = 0
+			}
+			return
+		}
+		p.plainStringMinIndent = 0
 	}
 
 	if item, ok := strings.CutPrefix(trimmedLine, "- "); ok {
@@ -106,6 +126,9 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 
 		// key: value
 		fmt.Fprintf(w, "%s%s: %s\n", indent, p.colorizeYAMLKey(key, indentLen, 2), p.colorizeYAMLValue(val))
+		if !strings.HasPrefix(key, "#") && canStartPlainMultiline(val) {
+			p.plainStringMinIndent = indentLen + countLeadingSequenceIndicators(key)*2 + 1
+		}
 		return
 	}
 
@@ -114,6 +137,18 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		// key:
 		fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLKey(trimmedLine, indentLen, 2))
 		return
+	}
+
+	if n := countLeadingSequenceIndicators(trimmedLine); n > 0 {
+		prefix, item := trimmedLine[:n*2], trimmedLine[n*2:]
+		if quote, afterQuote, ok := stringutil.CutPrefixAny(item, "\"", "'"); ok && !isQuoteClosed(afterQuote, quote) {
+			fmt.Fprintf(w, "%s%s%s%s\n", indent, prefix, quote, p.Theme.Data.String.Render(afterQuote))
+			p.stringQuote = quote
+			return
+		}
+		if canStartPlainMultiline(item) {
+			p.plainStringMinIndent = indentLen + (n-1)*2 + 1
+		}
 	}
 
 	fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLValue(trimmedLine))
@@ -224,4 +259,26 @@ func isQuoteClosed(s, quote string) bool {
 		escape = "'"
 	}
 	return (len(rest)-len(strings.TrimRight(rest, escape)))%2 == 0
+}
+
+// canStartPlainMultiline reports whether val can begin an unquoted YAML
+// plain scalar that continues onto subsequent more-indented lines.
+func canStartPlainMultiline(val string) bool {
+	val = strings.TrimLeft(val, " \t")
+	if val == "" {
+		return false
+	}
+	switch val[0] {
+	case '#', '"', '\'', '{', '}', '[', ']', '|', '>', '&', '*', '!', '%', '@', '`', ',':
+		return false
+	case '-', '?', ':':
+		if len(val) == 1 || val[1] == ' ' || val[1] == '\t' {
+			return false
+		}
+	}
+	return !hasInlineYAMLComment(val)
+}
+
+func hasInlineYAMLComment(s string) bool {
+	return strings.Contains(s, " #") || strings.Contains(s, "\t#")
 }
