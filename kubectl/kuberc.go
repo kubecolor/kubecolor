@@ -27,7 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Kuberc is the subset of kubectl's kuberc file (kubectl.config.k8s.io
@@ -62,7 +62,7 @@ func LoadKuberc(args []string) Kuberc {
 		return Kuberc{}
 	}
 	var kuberc Kuberc
-	if err := yaml.Unmarshal(b, &kuberc); err != nil {
+	if err := yaml.Load(b, &kuberc); err != nil {
 		return Kuberc{}
 	}
 	return kuberc

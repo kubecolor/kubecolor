@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const testKuberc = `apiVersion: kubectl.config.k8s.io/v1beta1
@@ -43,7 +43,7 @@ aliases:
 
 func TestExpandKubercAlias(t *testing.T) {
 	var kuberc Kuberc
-	if err := yaml.Unmarshal([]byte(testKuberc), &kuberc); err != nil {
+	if err := yaml.Load([]byte(testKuberc), &kuberc); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +83,7 @@ func TestExpandKubercAlias(t *testing.T) {
 
 func TestExpandKubercAlias_SubcommandInfo(t *testing.T) {
 	var kuberc Kuberc
-	if err := yaml.Unmarshal([]byte(testKuberc), &kuberc); err != nil {
+	if err := yaml.Load([]byte(testKuberc), &kuberc); err != nil {
 		t.Fatal(err)
 	}
 
