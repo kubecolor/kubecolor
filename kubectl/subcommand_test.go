@@ -109,9 +109,10 @@ func TestInspectSubcommandInfo(t *testing.T) {
 		{"testplugin with args", &SubcommandInfo{Subcommand: KubectlPlugin}},
 		{"my-plugin with multiple words", &SubcommandInfo{Subcommand: KubectlPlugin}},
 		// Args are not allowed in-between
-		{"my-plugin --hello with multiple words", &SubcommandInfo{Subcommand: Unknown, Help: true}},
-		// No plugin found, so assume it is help
-		{"my-non-existing-plugin", &SubcommandInfo{Subcommand: Unknown, Help: true}},
+		{"my-plugin --hello with multiple words", &SubcommandInfo{Subcommand: Unknown}},
+		// No plugin found, but it's not help either (e.g "oc login")
+		{"my-non-existing-plugin", &SubcommandInfo{Subcommand: Unknown}},
+		{"my-non-existing-plugin --help", &SubcommandInfo{Subcommand: Unknown, Help: true}},
 
 		{"get pods -- --help", &SubcommandInfo{Subcommand: Get}},
 		{"-- --help", &SubcommandInfo{Subcommand: Unknown, Help: true}},

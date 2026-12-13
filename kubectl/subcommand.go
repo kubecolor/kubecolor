@@ -360,6 +360,7 @@ func InspectSubcommandInfo(args []string, pluginHandler PluginHandler) *Subcomma
 	CollectCommandlineOptions(args, ret)
 
 	skipNext := false
+	hasPositionalArg := false
 	for i, arg := range args {
 		// Stop parsing args after "--", such as in "kubectl exec my-pod -- bash"
 		if arg == "--" {
@@ -375,6 +376,9 @@ func InspectSubcommandInfo(args []string, pluginHandler PluginHandler) *Subcomma
 		if isCommonFlagWithSeparateValue(arg) {
 			skipNext = true
 			continue
+		}
+		if !strings.HasPrefix(arg, "-") {
+			hasPositionalArg = true
 		}
 
 		cmd, ok := InspectSubcommand(args[i:], pluginHandler)
@@ -409,9 +413,11 @@ func InspectSubcommandInfo(args []string, pluginHandler PluginHandler) *Subcomma
 		return ret
 	}
 
-	// if subcommand is not found (e.g. kubecolor --help or just "kubecolor"),
-	// it is treated as help because kubectl shows help for such input
-	ret.Help = true
+	// if no subcommand is given (e.g. kubecolor --help or just "kubecolor"),
+	// it is treated as help because kubectl shows help for such input.
+	if !hasPositionalArg {
+		ret.Help = true
+	}
 
 	return ret
 }
