@@ -14,11 +14,11 @@ import (
 
 // YAMLPrinter is used on "kubectl get -o yaml" output
 type YAMLPrinter struct {
-	Theme                 *config.Theme
-	stringQuote           string // opening quote of a quoted string that continues on the next line
-	plainStringMinIndent  int    // minimum indent for continuation lines of an unquoted folded scalar
-	multilineStringIndent int
-	nextLineSetsIndent    bool
+	Theme                *config.Theme
+	stringQuote          string // opening quote of a quoted string that continues on the next line
+	plainScalarMinIndent int    // minimum indent for a continuation (only the trimmed text is colored)
+	blockScalarIndent    int    // offset where coloring starts (extra indentation is part of the value)
+	nextLineSetsIndent   bool
 }
 
 // ensures it implements the interface
@@ -42,7 +42,7 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 	indent := line[:indentLen]
 	trimmedLine := line[indentLen:]
 
-	if p.nextLineSetsIndent || p.multilineStringIndent > 0 {
+	if p.nextLineSetsIndent || p.blockScalarIndent > 0 {
 		// blank lines inside a block scalar are part of the string,
 		// and are commonly written without any indentation
 		if trimmedLine == "" {
@@ -52,21 +52,22 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 	}
 
 	if p.nextLineSetsIndent {
-		p.multilineStringIndent = indentLen
+		p.blockScalarIndent = indentLen
 		p.nextLineSetsIndent = false
 	}
 
-	if p.multilineStringIndent > 0 {
-		if indentLen >= p.multilineStringIndent {
-			fmt.Fprintf(w, "%s%s\n", line[:p.multilineStringIndent], p.Theme.Data.String.Render(line[p.multilineStringIndent:]))
+	if p.blockScalarIndent > 0 {
+		if indentLen >= p.blockScalarIndent {
+			fmt.Fprintf(w, "%s%s\n", line[:p.blockScalarIndent], p.Theme.Data.String.Render(line[p.blockScalarIndent:]))
 			return
 		} else {
-			p.multilineStringIndent = 0
+			p.blockScalarIndent = 0
 		}
 	}
 
 	if p.stringQuote != "" {
-		// the line is a part of a quoted string which is broken into several lines
+		// key: 'the operators''
+		//   choice'
 		if trimmedLine == "" {
 			fmt.Fprintf(w, "%s\n", line)
 			return
@@ -80,19 +81,21 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		return
 	}
 
-	if p.plainStringMinIndent > 0 {
+	if p.plainScalarMinIndent > 0 {
+		// key: the answer is
+		//   42
 		if trimmedLine == "" {
 			fmt.Fprintf(w, "%s\n", line)
 			return
 		}
-		if indentLen >= p.plainStringMinIndent && !strings.HasPrefix(trimmedLine, "#") {
+		if indentLen >= p.plainScalarMinIndent && !strings.HasPrefix(trimmedLine, "#") {
 			fmt.Fprintf(w, "%s%s\n", indent, p.Theme.Data.String.Render(trimmedLine))
 			if hasInlineYAMLComment(trimmedLine) {
-				p.plainStringMinIndent = 0
+				p.plainScalarMinIndent = 0
 			}
 			return
 		}
-		p.plainStringMinIndent = 0
+		p.plainScalarMinIndent = 0
 	}
 
 	if item, ok := strings.CutPrefix(trimmedLine, "- "); ok {
@@ -127,7 +130,10 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		// key: value
 		fmt.Fprintf(w, "%s%s: %s\n", indent, p.colorizeYAMLKey(key, indentLen, 2), p.colorizeYAMLValue(val))
 		if !strings.HasPrefix(key, "#") && canStartPlainMultiline(val) {
-			p.plainStringMinIndent = indentLen + countLeadingSequenceIndicators(key)*2 + 1
+			// - key: first line
+			//     second line
+			//   other: value
+			p.plainScalarMinIndent = indentLen + countLeadingSequenceIndicators(key)*2 + 1
 		}
 		return
 	}
@@ -142,12 +148,16 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 	if n := countLeadingSequenceIndicators(trimmedLine); n > 0 {
 		prefix, item := trimmedLine[:n*2], trimmedLine[n*2:]
 		if quote, afterQuote, ok := stringutil.CutPrefixAny(item, "\"", "'"); ok && !isQuoteClosed(afterQuote, quote) {
+			// - "first line
+			//   second line"
 			fmt.Fprintf(w, "%s%s%s%s\n", indent, prefix, quote, p.Theme.Data.String.Render(afterQuote))
 			p.stringQuote = quote
 			return
 		}
 		if canStartPlainMultiline(item) {
-			p.plainStringMinIndent = indentLen + (n-1)*2 + 1
+			// - - first line
+			//     second line
+			p.plainScalarMinIndent = indentLen + (n-1)*2 + 1
 		}
 	}
 
@@ -190,7 +200,7 @@ func (p *YAMLPrinter) startBlockScalar(parentIndent, indentIndicator int) {
 		p.nextLineSetsIndent = true
 		return
 	}
-	p.multilineStringIndent = parentIndent + indentIndicator
+	p.blockScalarIndent = parentIndent + indentIndicator
 }
 
 func countLeadingSequenceIndicators(key string) int {
