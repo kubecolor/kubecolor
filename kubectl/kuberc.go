@@ -152,28 +152,15 @@ func (k Kuberc) ExpandAlias(args []string) []string {
 
 // ExpandCommandDefaults prepends command with its default options defined
 // in kuberc, if there is no defaults defined, args are returned unchanged.
-// Also kuberc supports both defaults for multiword subcommands and
-// their parent subcommands. Example:
-//   if kuberc defined the following defaults
-//     get: --output wide
-//     get pods: --namespace kube-system
-//   then command "get pods"
-//   will be expanded as: "--output=wide --namespace=kube-system get pods"
 func (k Kuberc) ExpandCommandDefaults(args []string) []string {
-	fullSubcommand := GetFullSubcommand(args)
 	expanded := make([]string, 0, len(args))
+	defaults, ok := k.FindCommandDefaults(args)
+	if !ok {
+		return args
+	}
 
-	for i, _ := range fullSubcommand {
-		currentSubcommand := strings.Join(fullSubcommand[:i+1], " ")
-
-		defaults, ok := k.FindCommandDefaults(currentSubcommand)
-		if !ok {
-			continue
-		}
-
-		for _, opt := range defaults.Options {
-			expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
-		}
+	for _, opt := range defaults.Options {
+		expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
 	}
 
 	expanded = append(expanded, args...)
@@ -190,14 +177,44 @@ func (k Kuberc) FindAlias(name string) (KubercAlias, bool) {
 	return KubercAlias{}, false
 }
 
-// FindCommandDefaults returns the command defaults for the given command.
-func (k Kuberc) FindCommandDefaults(command string) (KubercCommandDefaults, bool) {
-	for _, commandDefaults := range k.Defaults {
-		if commandDefaults.Command == command {
-			return commandDefaults, true
+// FindCommandDefaults returns the command defaults for the given command
+// based on longest matching default defined in kuberc
+// This is necessary because kubecolor does not know about every kubectl
+// command and where to split the command from its positional arguments.
+// For example:
+//   if kuberc defines:
+//      "create": "--namespace=test2"
+//      "create secret": "--namespace=test1"
+//
+//   command "create secret generic test" will get "--namespace=test1"
+func (k Kuberc) FindCommandDefaults(args []string) (KubercCommandDefaults, bool) {
+	commandWords := GetFullSubcommand(args)
+
+	var bestMatch KubercCommandDefaults
+	longestMatch := 0
+
+	for _, c := range k.Defaults {
+		defaultWords := strings.Fields(c.Command)
+
+		if len(defaultWords) > len(commandWords) {
+			continue
+		}
+
+		matches := true
+		for i := range defaultWords {
+			if defaultWords[i] != commandWords[i] {
+				matches = false
+				break
+			}
+		}
+
+		if matches && len(defaultWords) > longestMatch {
+			longestMatch = len(defaultWords)
+			bestMatch = c
 		}
 	}
-	return KubercCommandDefaults{}, false
+
+	return bestMatch, longestMatch > 0
 }
 
 // firstNonFlagArg returns the index of the first argument that is not a
