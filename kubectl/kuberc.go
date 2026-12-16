@@ -106,34 +106,26 @@ func kubercPath(args []string) string {
 	return filepath.Join(home, ".kube", "kuberc")
 }
 
+// Apply returns changed args after kuberc settings are counted.
+// Args are returned unchanged if command is not affected by kuberc.
+func (k Kuberc) Apply(args []string) []string {
+	// aliases can not shadow built-in commands
+	if _, ok := InspectSubcommand(args, NoopPluginHandler{}); ok {
+		return k.ExpandCommandDefaults(args)
+	}
+
+	return k.ExpandAlias(args)
+}
+
 // ExpandAlias replaces a kuberc alias in args with the command it stands
 // for, the same way kubectl does, so the real subcommand and flags can be
-// inspected. Args are returned unchanged when no alias and no default options apply.
+// inspected. Args are returned unchanged when no alias applies.
 func (k Kuberc) ExpandAlias(args []string) []string {
 	index, ok := firstNonFlagArg(args)
 	if !ok {
 		return args
 	}
 	name := args[index]
-
-	// aliases can not shadow built-in commands
-	if _, ok := InspectSubcommand([]string{name}, NoopPluginHandler{}); ok {
-		// for built-in commands kuberc may define default args
-		defaults, ok := k.FindCommandDefaults(name)
-		if !ok {
-			return args
-		}
-
-		expanded := make([]string, 0, len(args)+len(defaults.Options))
-		// defaults go before all other args,
-		// which then take precedence when parsed
-		for _, opt := range defaults.Options {
-			expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
-		}
-		expanded = append(expanded, args...)
-
-		return expanded
-	}
 
 	alias, ok := k.FindAlias(name)
 	if !ok {
@@ -155,6 +147,36 @@ func (k Kuberc) ExpandAlias(args []string) []string {
 	expanded = append(expanded, alias.PrependArgs...)
 	expanded = append(expanded, args[index+1:]...)
 	expanded = append(expanded, alias.AppendArgs...)
+	return expanded
+}
+
+// ExpandCommandDefaults prepends command with its default options defined
+// in kuberc, if there is no defaults defined, args are returned unchanged.
+// Also kuberc supports both defaults for multiword subcommands and
+// their parent subcommands. Example:
+//   if kuberc defined the following defaults
+//     get: --output wide
+//     get pods: --namespace kube-system
+//   then command "get pods"
+//   will be expanded as: "--output=wide --namespace=kube-system get pods"
+func (k Kuberc) ExpandCommandDefaults(args []string) []string {
+	fullSubcommand := GetFullSubcommand(args)
+	expanded := make([]string, 0, len(args))
+
+	for i, _ := range fullSubcommand {
+		currentSubcommand := strings.Join(fullSubcommand[:i+1], " ")
+
+		defaults, ok := k.FindCommandDefaults(currentSubcommand)
+		if !ok {
+			continue
+		}
+
+		for _, opt := range defaults.Options {
+			expanded = append(expanded, "--"+opt.Name+"="+opt.Default)
+		}
+	}
+
+	expanded = append(expanded, args...)
 	return expanded
 }
 
