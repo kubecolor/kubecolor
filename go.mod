@@ -15,7 +15,7 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/xo/terminfo v1.3.1
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/apimachinery v0.37.3
+	k8s.io/apimachinery v0.37.4
 )
 
 require (
@@ -36,5 +36,5 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	go.yaml.in/yaml/v4 v4.0.0-rc.6 // indirect
 	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/text v0.40.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
 )
