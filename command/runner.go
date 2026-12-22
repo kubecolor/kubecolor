@@ -220,7 +220,8 @@ func execWithReaders(config *Config, args []string) (io.ReadCloser, io.ReadClose
 		return nil, nil, err
 	}
 
-	return &cmdWaitReadCloser{cmd: cmd, stdout: cmdOut}, cmdErr, nil
+	stderr := &stderrReadCloser{ReadCloser: cmdErr, done: make(chan struct{})}
+	return &cmdWaitReadCloser{cmd: cmd, stdout: cmdOut, stderrDone: stderr.done}, stderr, nil
 }
 
 func getStdinOverrideReader(stdinOverride string) (io.ReadCloser, error) {
@@ -240,9 +241,22 @@ func (nopReadCloser) Read(b []byte) (int, error) { return 0, io.EOF }
 
 func (nopReadCloser) Close() error { return nil }
 
+// stderrReadCloser closes the done channel when the caller has finished reading stderr.
+type stderrReadCloser struct {
+	io.ReadCloser
+	done chan struct{}
+	once sync.Once
+}
+
+func (r *stderrReadCloser) Close() error {
+	defer r.once.Do(func() { close(r.done) })
+	return r.ReadCloser.Close()
+}
+
 type cmdWaitReadCloser struct {
-	cmd    *exec.Cmd
-	stdout io.ReadCloser
+	cmd        *exec.Cmd
+	stdout     io.ReadCloser
+	stderrDone <-chan struct{}
 
 	closed  bool
 	lastErr error
@@ -260,6 +274,9 @@ func (r *cmdWaitReadCloser) Close() error {
 		r.lastErr = err
 		return err
 	}
+	// Wait closes the stderr pipe as soon as the command exits,
+	// and would discard everything that has not been read from it yet.
+	<-r.stderrDone
 	if err := r.cmd.Wait(); err != nil {
 		r.lastErr = err
 		return &KubectlError{ExitCode: r.cmd.ProcessState.ExitCode()}
