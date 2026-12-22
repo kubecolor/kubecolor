@@ -108,7 +108,14 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		}
 	}
 
-	if key, val, ok := strings.Cut(trimmedLine, ": "); ok {
+	if colon := yamlKeyColon(trimmedLine); colon >= 0 {
+		if colon == len(trimmedLine)-1 {
+			// key:
+			fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLKey(trimmedLine, indentLen, 2))
+			return
+		}
+
+		key, val := trimmedLine[:colon], trimmedLine[colon+2:]
 		// key: |
 		//   multiline string
 		if header, num, ok := p.colorizeBlockScalarHeader(val); ok {
@@ -138,13 +145,6 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 		return
 	}
 
-	// when coming here, the line is just a "key:" or an element of an array
-	if strings.HasSuffix(trimmedLine, ":") {
-		// key:
-		fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLKey(trimmedLine, indentLen, 2))
-		return
-	}
-
 	if n := countLeadingSequenceIndicators(trimmedLine); n > 0 {
 		prefix, item := trimmedLine[:n*2], trimmedLine[n*2:]
 		if quote, afterQuote, ok := stringutil.CutPrefixAny(item, "\"", "'"); ok && !isQuoteClosed(afterQuote, quote) {
@@ -162,6 +162,25 @@ func (p *YAMLPrinter) printLineAsYAMLFormat(line string, w io.Writer) {
 	}
 
 	fmt.Fprintf(w, "%s%s\n", indent, p.colorizeYAMLValue(trimmedLine))
+}
+
+// yamlKeyColon returns the index of the mapping separator, or -1 if there
+// isn't one. In a sequence, - 'a: b' is a string but - 'a: b': c is a mapping.
+func yamlKeyColon(line string) int {
+	start := countLeadingSequenceIndicators(line) * 2
+	quote, _, quoted := stringutil.CutPrefixAny(line[start:], "\"", "'")
+	if quoted {
+		start++
+	}
+	for i := start; i < len(line); i++ {
+		if line[i] != ':' || (i+1 < len(line) && line[i+1] != ' ') {
+			continue
+		}
+		if !quoted || isQuoteClosed(strings.TrimRight(line[start:i], " \t"), quote) {
+			return i
+		}
+	}
+	return -1
 }
 
 // colorizeBlockScalarHeader parses a block scalar header, such as "|", ">-",

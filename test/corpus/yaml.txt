@@ -206,6 +206,37 @@ multilineSingleQuoted: 'foo
   [93mmoo[0m'
 
 ================================================================================
+# colons in quoted sequence items and keys
+$ kubectl get pod -o yaml
+================================================================================
+
+args:
+- 'echo status: ready'
+- "say \"hello\": world"
+- 'echo ''status'': waiting
+  for the next pod'
+- 'a folded argument:
+  value'
+- 'echo message: "hello"'
+items:
+- 'key: with colon': true
+- "key": 42
+
+--------------------------------------------------------------------------------
+
+[96margs[0m:
+- '[93mecho status: ready[0m'
+- "[93msay \"hello\": world[0m"
+- '[93mecho ''status'': waiting[0m
+  [93mfor the next pod[0m'
+- '[93ma folded argument:[0m
+  [93mvalue[0m'
+- '[93mecho message: "hello"[0m'
+[96mitems[0m:
+- [36m'key: with colon'[0m: [32mtrue[0m
+- [36m"key"[0m: [35m42[0m
+
+================================================================================
 # does not swallow quote character (issue #179)
 $ kubectl get configmap test -oyaml
 ================================================================================
