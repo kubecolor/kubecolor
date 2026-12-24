@@ -71,6 +71,10 @@ func (vp *VersionJSONInjectorPrinter) Print(r io.Reader, w io.Writer) {
 		w.Write(b)
 		return
 	}
+	if output == nil {
+		w.Write(b)
+		return
+	}
 	output["kubecolorVersion"] = vp.KubecolorVersion
 	result, err := json.MarshalIndent(output, "", "  ")
 	if err != nil {
@@ -92,6 +96,11 @@ func (vp *VersionYAMLInjectorPrinter) Print(r io.Reader, w io.Writer) {
 	}
 	var output map[string]any
 	if err := yaml.Unmarshal(b, &output); err != nil {
+		w.Write(b)
+		return
+	}
+	// kubectl prints nothing to stdout when it fails, which is valid YAML
+	if output == nil {
 		w.Write(b)
 		return
 	}
