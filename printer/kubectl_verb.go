@@ -1,14 +1,13 @@
 package printer
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"log/slog"
 	"strings"
 
 	"github.com/kubecolor/kubecolor/config/color"
-	"github.com/kubecolor/kubecolor/internal/bytesutil"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
 )
 
 // VerbPrinter is used in change commands like "kubectl apply" output:
@@ -59,10 +58,18 @@ const (
 
 // Print implements [Printer.Print]
 func (p *VerbPrinter) Print(r io.Reader, w io.Writer) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(nil, bytesutil.MaxLineLength)
+	scanner := linescanner.New(r)
 	for scanner.Scan() {
 		line := scanner.Text()
+		if scanner.IsPartial() {
+			// e.g the confirmation prompt from "kubectl delete --interactive"
+			_, _ = fmt.Fprint(w, line)
+			continue
+		}
+		// A continued line is colored as a line of its own, as it's usually the
+		// output after the user has answered a prompt, e.g:
+		//	Do you want to continue? (y/n): pod "nginx" deleted
+		//	                                ^^^^^^^^^^^^^^^^^^^
 		if line == "" {
 			fmt.Fprintln(w, line)
 			continue
