@@ -49,6 +49,16 @@ func TestParseColor(t *testing.T) {
 			wantCode: "38;2;255;255;34",
 		},
 		{
+			name:     "fg/long hex with 0x",
+			input:    "0xffff22",
+			wantCode: "38;2;255;255;34",
+		},
+		{
+			name:     "fg/short hex with 0x",
+			input:    "0xff2",
+			wantCode: "38;2;255;255;34",
+		},
+		{
 			name:     "bg/long hex without hash",
 			input:    "bg=ffff22",
 			wantCode: "48;2;255;255;34",
@@ -66,6 +76,16 @@ func TestParseColor(t *testing.T) {
 		{
 			name:     "bg/short hex with hash",
 			input:    "bg=#ff2",
+			wantCode: "48;2;255;255;34",
+		},
+		{
+			name:     "bg/long hex with 0x",
+			input:    "bg=0xffff22",
+			wantCode: "48;2;255;255;34",
+		},
+		{
+			name:     "bg/short hex with 0x",
+			input:    "bg=0xff2",
 			wantCode: "48;2;255;255;34",
 		},
 		{
