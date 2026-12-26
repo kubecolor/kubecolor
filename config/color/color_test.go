@@ -119,3 +119,11 @@ func TestRender_onColoredText(t *testing.T) {
 	s2 := surrounding.Render(s)
 	testutil.Equal(t, "\033[33mprefix \033[36mhighlighted\033[0m\033[33m suffix\033[0m", s2, "with surrounding color")
 }
+
+func TestParseColor_invalidFgError(t *testing.T) {
+	_, err := Parse("fg=nope")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	testutil.Equal(t, `fg: invalid color format: "nope"`, err.Error(), "error message")
+}
