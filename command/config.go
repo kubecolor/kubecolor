@@ -74,7 +74,11 @@ func ResolveConfigViper(inputArgs []string, v *viper.Viper, term config.TermInfo
 		flagNoPaging = cfg.Flags.NewBool("--no-paging", `Disable paging. Alias to --paging=never.`)
 	)
 
-	for _, s := range inputArgs {
+	for i, s := range inputArgs {
+		if s == "--" {
+			cfg.ArgsPassthrough = append(cfg.ArgsPassthrough, inputArgs[i:]...)
+			break
+		}
 		f, err := cfg.Flags.ParseArg(s)
 		if err != nil {
 			return nil, err
