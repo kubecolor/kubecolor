@@ -72,7 +72,7 @@ func parseColorFg(s string) (ColorCode, error) {
 	}
 	coder, err := parseColorSyntax(s, false)
 	if err != nil {
-		return nil, fmt.Errorf("bg: %w", err)
+		return nil, fmt.Errorf("fg: %w", err)
 	}
 	return coder, nil
 }
