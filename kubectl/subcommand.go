@@ -221,6 +221,24 @@ func CollectCommandlineOptions(args []string, info *SubcommandInfo) {
 	}
 }
 
+// GetFullSubcommand returns the list of subsommands, dropping any flags with their values
+// example: kubectl get -n test pods -wo json    ->    {"get", "pods"}
+func GetFullSubcommand(args []string) []string {
+	fullSubcommand := make([]string, 0, 1)
+	for pair := range iterutil.WindowedPair(expandShortBooleanFlags(args)) {
+		// Stop parsing flags after "--", such as in "kubectl exec my-pod -- bash"
+		if pair.Curr == "--" {
+			break
+		}
+		flag := pair.Curr
+		if len(flag) > 0 && !strings.HasPrefix(flag, "-") {
+			fullSubcommand = append(fullSubcommand, flag)
+		}
+	}
+
+	return fullSubcommand
+}
+
 // expandShortBooleanFlags expands "-Aw" into "-A" & "-w"
 func expandShortBooleanFlags(args []string) iter.Seq[string] {
 	return func(yield func(string) bool) {

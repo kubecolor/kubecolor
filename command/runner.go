@@ -59,9 +59,9 @@ func Run(rawArgs []string, version string) error {
 	}
 	args := cfg.ArgsPassthrough
 
-	// Expand kuberc aliases only to find out what kubectl will run.
+	// Apply kuberc to args to find out what kubectl will run.
 	// The original args are still the ones passed to kubectl.
-	inspectArgs := kubectl.LoadKuberc(args).ExpandAlias(args)
+	inspectArgs := kubectl.LoadKuberc(args).Apply(args)
 	subcommandInfo := kubectl.InspectSubcommandInfo(inspectArgs, kubectl.DefaultPluginHandler{})
 
 	slog.Debug("Parsed command", "subcommand", subcommandInfo.Subcommand,
