@@ -59,13 +59,36 @@ func (p *JSONPrinter) printLineAsJsonFormat(line string, w io.Writer) {
 	// value,
 	// value
 
-	if key, val, ok := strings.Cut(trimmedLine, ": "); ok {
+	if key, val, ok := cutJSONKey(trimmedLine); ok {
 		fmt.Fprintf(w, "%s%s: %s\n", indent, p.colorizeJSONKey(key, indentLen, 4), p.colorizeJSONValue(val))
 		return
 	}
 
 	// when coming here, it will be a value in an array
 	fmt.Fprintf(w, "%s%s\n", indent, p.colorizeJSONValue(trimmedLine))
+}
+
+// cutJSONKey splits a `"key": value` line into its key and value.
+// When the line starts with a quoted string, then the ": " separator must
+// come right after its closing quote, so that string values in an array
+// that contain ": " (e.g "echo foo: bar") are not mistaken for keys.
+func cutJSONKey(line string) (key, val string, ok bool) {
+	if !strings.HasPrefix(line, `"`) {
+		return strings.Cut(line, ": ")
+	}
+	for i := 1; i < len(line); i++ {
+		switch line[i] {
+		case '\\':
+			i++ // skip escaped character
+		case '"':
+			val, ok = strings.CutPrefix(line[i+1:], ": ")
+			if !ok {
+				return "", "", false
+			}
+			return line[:i+1], val, true
+		}
+	}
+	return "", "", false
 }
 
 // colorizeJSONKey returns colored json key
