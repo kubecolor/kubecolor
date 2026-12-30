@@ -9,6 +9,60 @@ import (
 	"github.com/kubecolor/kubecolor/config/testconfig"
 )
 
+func Test_colorSingleStatus(t *testing.T) {
+	theme := &config.Theme{}
+	theme.Status.Error = color.MustParse("red")
+	theme.Status.Warning = color.MustParse("yellow")
+	theme.Status.Success = color.MustParse("green")
+
+	tests := []struct {
+		status string
+		want   color.Color
+		ok     bool
+	}{
+		// keywords
+		{"FailedMount", theme.Status.Error, true},
+		{"Init:PreStartHookError", theme.Status.Error, true},
+		{"InvalidSelector", theme.Status.Error, true},
+		{"NetworkNotReady", theme.Status.Error, true},
+		{"SchedulingDisabled", theme.Status.Warning, true},
+		{"ProbeWarning", theme.Status.Warning, true},
+		{"MemoryPressure", theme.Status.Warning, true},
+		{"KubeletHasInsufficientPID", theme.Status.Warning, true},
+		{"ContainersReady", theme.Status.Success, true},
+		// exact names without keywords
+		{"Lost", theme.Status.Error, true},
+		{"NotReady", theme.Status.Error, true},
+		{"NodeNotReady", theme.Status.Warning, true},
+		{"Unschedulable", theme.Status.Error, true},
+		{"Succeeded", theme.Status.Success, true},
+		{"KubeletHasNoDiskPressure", theme.Status.Success, true},
+		{"Degraded", theme.Status.Error, true},
+		{"Progressing", theme.Status.Warning, true},
+		{"Healthy", theme.Status.Success, true},
+		// Elastic-style health
+		{"green", theme.Status.Success, true},
+		{"yellow", theme.Status.Warning, true},
+		{"red", theme.Status.Error, true},
+		{"error", theme.Status.Error, true},
+		{"ready", theme.Status.Success, true},
+		// not statuses
+		{"<invalid>", theme.Data.Null, true},
+		{"nginx", color.Color{}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.status, func(t *testing.T) {
+			got, ok := colorSingleStatus(tc.status, theme)
+			if ok != tc.ok {
+				t.Fatalf("ok: want %t, got %t", tc.ok, ok)
+			}
+			if want := tc.want.Render(tc.status); got != want {
+				t.Errorf("want %q, got %q", want, got)
+			}
+		})
+	}
+}
+
 func Test_ColorDuration(t *testing.T) {
 	// Distinct colors so overflow (data.duration) is never confused with a
 	// gradient color (data.durationFresh).
