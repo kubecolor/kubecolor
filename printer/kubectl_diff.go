@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/kubecolor/kubecolor/config"
+	"github.com/kubecolor/kubecolor/internal/bytesutil"
 )
 
 type DiffPrinter struct {
@@ -16,7 +17,7 @@ type DiffPrinter struct {
 
 func (p *DiffPrinter) Print(r io.Reader, w io.Writer) {
 	scanner := bufio.NewScanner(r)
-	scanner.Buffer(nil, bufio.MaxScanTokenSize)
+	scanner.Buffer(nil, bytesutil.MaxLineLength)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
