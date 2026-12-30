@@ -298,16 +298,23 @@ func runPager(pager string) (*pagerPipe, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The pager has its own copy. Close ours, so that writes fail instead of
+	// blocking when the pager exits early.
+	defer r.Close()
 	cmd.Stdin = r
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
+	if err := cmd.Start(); err != nil {
+		w.Close()
+		return nil, err
+	}
+
 	c := make(chan struct{})
 	go func() {
 		defer close(c)
-		err := cmd.Run()
-		if err != nil {
-			panic(err)
+		if err := cmd.Wait(); err != nil {
+			slog.Error(fmt.Sprintf("pager failed: %s", err))
 		}
 	}()
 
