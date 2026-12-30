@@ -79,8 +79,17 @@ func (p *DescribePrinter) Print(r io.Reader, w io.Writer) {
 	}
 }
 
+// colorize colors the value, but leaves any surrounding whitespace as-is.
 func (p *DescribePrinter) colorize(path describe.Path, value string) string {
-	value = strings.TrimSpace(value)
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return value
+	}
+	leading, trailing, _ := strings.Cut(value, trimmed)
+	return leading + p.colorizeTrimmed(path, trimmed) + trailing
+}
+
+func (p *DescribePrinter) colorizeTrimmed(path describe.Path, value string) string {
 	pathStr := path.String()
 	if col, ok := p.colorizeStatus(value, pathStr); ok {
 		return col
