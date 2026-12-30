@@ -48,6 +48,21 @@ func Test_ResolveConfig(t *testing.T) {
 			},
 		},
 		{
+			name: "kubecolor flags after double dash are passed through",
+			args: []string{"exec", "my-pod", "--", "bat", "--plain", "--paging=never"},
+			expectedConf: &Config{
+				Config: &config.Config{
+					Kubectl:           "kubectl",
+					ObjFreshThreshold: nil,
+					Paging:            config.PagingDefault,
+					Theme:             *testconfig.DarkTheme,
+					Preset:            config.PresetAuto,
+				},
+				ForceColor:      ColorLevelUnset,
+				ArgsPassthrough: []string{"exec", "my-pod", "--", "bat", "--plain", "--paging=never"},
+			},
+		},
+		{
 			name: "KUBECTL_COMMAND exists",
 			args: []string{"get", "pods", "--plain"},
 			env:  map[string]string{"KUBECTL_COMMAND": "kubectl.1.19"},
