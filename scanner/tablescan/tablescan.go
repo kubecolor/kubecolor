@@ -100,7 +100,8 @@ func (s *Scanner) Scan() bool {
 	}
 
 	if len(s.headerIndices) > 0 {
-		s.leadingSpaces = s.currentLine[:s.headerIndices[0]]
+		// whitespace-only lines can be shorter than the table's indentation
+		s.leadingSpaces = s.currentLine[:min(s.headerIndices[0], len(s.currentLine))]
 	}
 
 	for i, columnIndex := range s.headerIndices {
