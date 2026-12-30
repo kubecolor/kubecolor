@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/kubecolor/kubecolor/internal/bytesutil"
-	"github.com/kubecolor/kubecolor/internal/ctxscanner"
+	"github.com/kubecolor/kubecolor/internal/linescanner"
 )
 
 var DefaultBufferTimeout = 50 * time.Millisecond
@@ -38,7 +38,7 @@ func NewCell(full string) Cell {
 type Scanner struct {
 	BufferTimeout time.Duration
 
-	lineScanner     *ctxscanner.Scanner
+	lineScanner     *linescanner.Scanner
 	headerIndices   []int
 	currentCells    []Cell
 	currentLine     string
@@ -49,9 +49,12 @@ type Scanner struct {
 }
 
 func NewScanner(reader io.Reader) *Scanner {
+	lineScanner := linescanner.New(reader)
+	// Wait for full lines, as table cells cannot be split over partial lines.
+	lineScanner.PartialTimeout = 0
 	return &Scanner{
 		BufferTimeout: DefaultBufferTimeout,
-		lineScanner:   ctxscanner.New(reader),
+		lineScanner:   lineScanner,
 	}
 }
 
@@ -131,7 +134,7 @@ func (s *Scanner) scanOnce() (bool, error) {
 		ctx = newCtx
 		defer cancel()
 	}
-	if ok, err := s.lineScanner.Scan(ctx); !ok {
+	if ok, err := s.lineScanner.ScanContext(ctx); !ok {
 		// Unsuccessful scan: stop using timeout
 		s.scanWithTimeout = false
 		return false, err
@@ -184,7 +187,7 @@ func (s *Scanner) bufferTableLines() bool {
 
 		s.headerIndices = newHeaderIndices
 
-		// Using [bufio.Scanner.Text], as using result from [bufio.Scanner.Bytes]
+		// Using [linescanner.Scanner.Text], as using result from [linescanner.Scanner.Bytes]
 		// after another scan is undefined behavior,
 		// and can lead to corrupted data.
 		s.bufferedLines = append(s.bufferedLines, s.lineScanner.Text())

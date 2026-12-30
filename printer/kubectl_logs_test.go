@@ -5,8 +5,16 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/kubecolor/kubecolor/config/testconfig"
 	"github.com/kubecolor/kubecolor/testutil"
 )
+
+func TestLogsPrinter_partialLineIsPrintedRightAway(t *testing.T) {
+	theme := testconfig.DarkTheme
+	testPartialLineIsPrintedRightAway(t, &LogsPrinter{Theme: theme},
+		"ERROR denied\n",
+		theme.Logs.Severity.Error.Render("ERROR")+" denied\n")
+}
 
 func TestLogsPrinter_fail(t *testing.T) {
 	var logBuf bytes.Buffer

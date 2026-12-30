@@ -32,3 +32,10 @@ func TestSingleColoredPrinter_fail(t *testing.T) {
 	testutil.Equal(t, "", outBuf.String(), "output")
 	testutil.Equal(t, "level=ERROR msg=\"Failed to print single-colored output.\" error=test\n", logBuf.String(), "logs")
 }
+
+func TestSingleColoredPrinter_partialLineIsPrintedRightAway(t *testing.T) {
+	yellow := color.MustParse("yellow")
+	testPartialLineIsPrintedRightAway(t, &SingleColoredPrinter{Color: yellow},
+		"Login successful.\n",
+		yellow.Render("Login successful.")+"\n")
+}
