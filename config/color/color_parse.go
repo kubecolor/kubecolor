@@ -227,7 +227,9 @@ func parseColorSyntax(s string, isBg bool) (ColorCode, error) {
 	}
 
 	if isHexRegex.MatchString(s) { // hex: "#fc1cac"
-		hex := color.HEX(s, isBg)
+		// color.HEX only strips the "0x" prefix from 6-digit codes,
+		// so strip it here to also support short codes like "0xff2"
+		hex := color.HEX(strings.TrimPrefix(s, "0x"), isBg)
 		return hex, nil
 	}
 
